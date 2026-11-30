@@ -2,7 +2,7 @@ import time
 import sys
 import SimpleITK as sitk
 import vtk
-from vtk.util.numpy_support import numpy_to_vtk
+from vtkmodules.util.numpy_support import numpy_to_vtk
 from PySide6 import QtCore, QtWidgets
 
 
