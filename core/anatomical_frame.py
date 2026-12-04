@@ -96,3 +96,33 @@ class AnatomicalFrame:
             superior_axis=superior_axis
         )
 
+
+    @classmethod
+    def from_body_core(cls, core_points):
+
+        centroid = core_points.mean(axis=0)
+        centered_points = core_points - centroid
+
+        _, _, Vt = np.linalg.svd(
+            centered_points,
+            full_matrices=False
+        )
+
+        left = Vt[0].copy()
+        superior = Vt[2].copy()
+
+        if left[0] < 0:
+            left = -left
+
+        if superior[2] < 0:
+            superior = -superior
+
+        posterior = np.cross(superior, left)
+
+        return cls(
+            origin=centroid,
+            left_axis=left,
+            anterior_axis=-posterior,
+            superior_axis=superior,
+        )
+
