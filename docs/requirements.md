@@ -1,7 +1,11 @@
 PedicleAxis (Semi-automated CT-based lumbar pedicle screw trajectory planning tool)
 
 
-Requirements v0.1
+Requirements v0.2 · MVP scope accepted on 7 December 2026
+
+For the CS50x v0.1 release, [the approved Release Scope](releases/v0.1-scope.md) takes precedence over these general requirements.
+
+MVP target is 24 December 2026. CS50 submission is 31 December 2026.
 
 
 1. Problem and Target Users
@@ -17,7 +21,6 @@ Target users:
 2. Scope
 - The lumbar spine, L1–L5.
 - Planning for each pedicle separately.
-- Two surgical approaches: midline approach and Wiltse approach.
 - Degenerative diseases of the spine: disc herniation, spinal canal stenosis, spondylolisthesis.
 - Pre-segmented vertebral masks from the VerSe dataset.
 - Trajectory planning based on existing segmentation masks.
@@ -25,13 +28,11 @@ Target users:
 - Research prototype, not for clinical use.
 
 3. Inputs and Outputs
-Inputs							Outputs
-CT volume / NIfTI	calculated trajectory
-Vertebral segmentation masks - NIfTI  Calculated screw diameter
-Selected vertebral level calculated screw length
-Selected pedicle side	Minimum geometric clearance
-Surgical approach	Trajectory visualization
-Geometric safety margin  Planning status
+| Inputs | Outputs |
+|---|---|
+| CT volume and vertebral mask (NIfTI), level and side | Selected trajectory or explicit planning status |
+| User-specified radius and length in mm, fixed per search | Conservative intraosseous angular bound, evaluated interval, limiting depth and minimum clearance |
+| Entry and pedicle constraints, with manual E/P/B as a fallback | Separate entry-zone status, MPR overlay and 3D mesh visualization |
 
 4. Functional Requirements
 
@@ -41,12 +42,12 @@ MUST:
 - Validate spatial consistency between CT volumes and segmentation masks.
 - Identify individual vertebrae using segmentation labels.
 - Extract the selected vertebra from the segmentation mask.
-- Indentify the anatomical region of the selected pedicle.
+- Support manual E/P/B when anatomical landmarks are unavailable or need correction.
 - Visualise CT scans in multiplanar views.
-- Allow selection of the vertebral level, side and surgical approach.
+- Allow selection of the vertebral level and pedicle side.
 - Calculate a geometrically admissible trajectory using defined optimization criteria.
-- Calculate the length and diameter of the screw.
-- Display the trajectory on the CT scans.
+- Accept radius and length from the user and keep them fixed within the search.
+- Display the trajectory on the CT scans and on a mesh derived from the selected voxel mask.
 - Display the error message if the algorithm cannot find the valid trajectory.
 - The application shall remain responsive during image loading, mask processing, and trajectory computation.
 - Long-running computational and I/O operations shall not block the main GUI thread.
@@ -54,9 +55,8 @@ MUST:
 
 SHOULD:
 - Support DICOM series import.
-- Show 3D visualisation with adjustable transparency.
+- Allow adjustment of 3D mesh transparency.
 - Allow the user to manually correct the trajectory.
-- Suggest the alternative sizes of the screws.
 Users should be able to cancel long-running operations where technically feasible.
 Previously loaded images should remain accessible during background processing.
 
@@ -67,10 +67,9 @@ COULD:
 
 
 4.1. Trajectory Optimization
-- Maximization of the minimum distance between trajectory axis and pedicle margins.
-- Taking into account geometric limitations of the chosen surgical approach.
-- Calculating the diameter of screws taking into account the safety margin to the cortical wall.
-- Calculate the maximum geometrically admissible screw length, accounting for the specified safety margin.
+- Rank eligible candidates by the conservative angular robustness bound. Report minimum clearance as an additional metric and label the distance model used.
+- Use the voxel mask as the canonical geometry. The derived mesh shares its LPS coordinates in millimeters and is required for visualization. Mesh-based evaluation is optional.
+- Report entry-zone status and the intraosseous certificate separately. Report insufficient evidence for a certificate separately from a demonstrated cortical breach.
 
 
 5. Non-functional Requirements
@@ -91,13 +90,14 @@ Out of scope of this project:
 - Intraoperative navigation.
 - Surgical guide generation and manufacturing 
 - Clinical validation.
+- Formal models and constraints for Midline and Wiltse approaches are deferred until after MVP.
 
 7. Success Criteria
 - CT volumes and corresponding segmentation masks are successfully loaded.
 - Individual lumbar vertebrae can be selected and visualized.
 - The algorithm generates a trajectory for the selected pedicle.
-- Screw length and diameter are calculated in physical units.
-- The trajectory satisfies the defined geometric constraints.
+- The displayed trajectory uses the requested radius and length in physical units.
+- The trajectory satisfies the implemented geometric constraints. Results state the certified interval and entry-zone status separately.
 - The algorithm reports when no valid trajectory is found.
 - Results can be compared with manually planned trajectories.
 - The application remains responsive during computational operations.
@@ -112,11 +112,10 @@ Vertebral segmentation  Pre-segmented VerSe masks.
 Pedicle identification method	TBD
 Local vertebral coordinate system	TBD
 Trajectory optimization method	TBD
-Geometry of surgical access window	TBD
+Geometry of surgical access window	Post-MVP
 Geometric safety margin	TBD
 Acceptable grade of spondylolisthesis	TBD
 Validation methodology	TBD
-Geometry of the surgical access window 	TBD
 Safety margin to the cortical bone	TBD
 Acceptable grade of spondylolisthesis	TBD
 Availability of old manual trajectories for comparison	TBD
