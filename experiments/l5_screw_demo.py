@@ -2,6 +2,7 @@
 
 from math import degrees
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 from core.evaluator import (
@@ -60,3 +61,28 @@ if result.bound_rad is not None:
     print("Angular tolerance, deg:", degrees(result.bound_rad))
 else:
     print("Angular tolerance: not guaranteed for this mask")
+
+
+# Slice along the screw
+side_lps = np.cross(direction_lps, [0, 0, 1])
+side_lps = side_lps / np.linalg.norm(side_lps)
+
+plot_depths_mm = np.arange(-10, 60, 0.5)
+plot_offsets_mm = np.arange(-30, 30, 0.5)
+
+rows = []
+for offset_mm in plot_offsets_mm:
+    shifted_entry_lps = entry_lps + offset_mm * side_lps
+    rows.append(bone_along_axis(vertebra, shifted_entry_lps, direction_lps, plot_depths_mm))
+
+plt.figure(figsize=(9, 7))
+plt.imshow(np.array(rows), origin="lower", extent=(-10, 60, -30, 30), cmap="gray")
+plt.fill_between([0, length_mm], -radius_mm, radius_mm, color="tab:orange", alpha=0.6, label="Screw")
+plt.axvline(result.limiting_depth_mm, color="red", linestyle="--", label="weakest point")
+plt.xlabel("Depth along the screw, mm")
+plt.ylabel("Sideways, mm (up = towards midline)")
+plt.title("L5, VerSe'19, sub-verse010")
+plt.legend()
+plt.savefig("docs/figures/l5_screw_demo.png", dpi=150)
+plt.show()
+
