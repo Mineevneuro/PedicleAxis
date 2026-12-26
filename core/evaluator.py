@@ -1,7 +1,16 @@
 from math import ceil
 from scipy.ndimage import distance_transform_edt
+from dataclasses import dataclass
 
 import numpy as np
+
+
+@dataclass(frozen=True)
+class EvaluationResult:
+    status: str
+    bound_rad: float | None
+    limiting_depth_mm: float
+    min_margin_mm: float
 
 
 def angular_robustness_bound(
@@ -57,11 +66,32 @@ def angular_robustness_bound(
     limiting_index = np.argmin(ratios)
     limiting_ratio = ratios[limiting_index]
 
-    if limiting_ratio < 0:
-        return None
+    limiting_depth_mm = depths_mm[limiting_index]
+    min_margin_mm = margins_mm.min()
 
-    bound_rad = 2 * np.arcsin(min(1.0, limiting_ratio))
-    return bound_rad, depths_mm[limiting_index]
+    if limiting_ratio < 0:
+        return EvaluationResult(
+            status="not_certified",
+            bound_rad=None,
+            limiting_depth_mm=limiting_depth_mm,
+            min_margin_mm=min_margin_mm,
+        )
+
+    elif limiting_ratio == 0:
+        return EvaluationResult(
+            status="zero_margin",
+            bound_rad=0.0,
+            limiting_depth_mm=limiting_depth_mm,
+            min_margin_mm=min_margin_mm
+        )
+    else:
+        return EvaluationResult(
+            status="certified",
+            bound_rad=2 * np.arcsin(min(1.0, limiting_ratio)),
+            limiting_depth_mm=limiting_depth_mm,
+            min_margin_mm=min_margin_mm    
+        )
+
 
 
 def voxel_center_clearance_lower_bound(

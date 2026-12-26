@@ -24,12 +24,6 @@ def evaluate(**changes):
     return angular_robustness_bound(**params)
 
 
-def test_known_cylinder():
-    bound_rad, depth_mm = evaluate()
-    assert degrees(bound_rad) == pytest.approx(6.991627, abs=1e-5)
-    assert depth_mm == pytest.approx(20.0)
-
-
 def test_nan_radius_is_rejected():
     with pytest.raises(ValueError):
         evaluate(radius_mm=float("nan"))
@@ -56,7 +50,7 @@ def test_clearance_always_nan_is_rejected():
 
 
 def test_too_thick_screw_has_no_certificate():
-    assert evaluate(radius_mm=6.0) is None
+    assert evaluate(radius_mm=6.0).status == "not_certified"
 
 
 def make_cylinder_volume():
@@ -69,10 +63,22 @@ def make_cylinder_volume():
 
 def test_voxel_bound_is_conservative():
     voxel_clearance = make_voxel_clearance_lower_bound(make_cylinder_volume())
-    voxel_rad, _ = evaluate(clearance_lower_bound=voxel_clearance)
-    exact_rad, _ = evaluate(clearance_lower_bound=lambda point: 8.0 - hypot(point[0], point[1]))
+    voxel_rad = evaluate(clearance_lower_bound=voxel_clearance).bound_rad
+    exact_rad = evaluate(clearance_lower_bound=lambda point: 8.0 - hypot(point[0], point[1])).bound_rad
     assert 0 < voxel_rad <= exact_rad
 
 
 def test_zero_clearance_has_no_certificate():
-    assert evaluate(clearance_lower_bound=lambda point: 0.0) is None
+    assert evaluate(clearance_lower_bound=lambda point: 0.0).status == "not_certified"
+
+
+def test_known_cylinder():
+    result = evaluate()
+    assert result.status == "certified"
+    assert degrees(result.bound_rad) == pytest.approx(6.991627, abs=1e-5)
+    assert result.limiting_depth_mm == pytest.approx(20.0)
+    assert result.min_margin_mm == pytest.approx(2.5)
+
+
+def test_exact_fit_has_zero_margin():
+    assert evaluate(radius_mm=4.5).status == "zero_margin"
