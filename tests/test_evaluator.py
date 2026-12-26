@@ -1,13 +1,12 @@
 from math import degrees, hypot
 import numpy as np
 
-
 import pytest
-
 
 from core.evaluator import angular_robustness_bound
 from core.evaluator import make_voxel_clearance_lower_bound
 from core.volume import Volume
+from core.evaluator import bone_along_axis
 
 def cylinder_clearance(point):
     x, y, _ = point
@@ -82,3 +81,13 @@ def test_known_cylinder():
 
 def test_exact_fit_has_zero_margin():
     assert evaluate(radius_mm=4.5).status == "zero_margin"
+
+
+def test_axis_through_center_stays_in_bone():
+    inside = bone_along_axis(make_cylinder_volume(), (0, 0, 0), (0, 0, 1), [0, 10, 20])
+    assert inside.tolist() == [True, True, True]
+
+
+def test_sideways_axis_leaves_bone():
+    inside = bone_along_axis(make_cylinder_volume(), (0, 0, 0), (1, 0, 0), [0, 5, 10])
+    assert inside.tolist() == [True, True, False]

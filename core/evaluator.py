@@ -128,3 +128,20 @@ def make_voxel_clearance_lower_bound(volume):
             )
 
     return clearance_lower_bound
+
+
+def bone_along_axis(volume, entry_lps, direction_lps, depths_mm):
+    entry = np.asarray(entry_lps, dtype=float)
+    direction = np.asarray(direction_lps, dtype=float)
+
+    inside = []
+    nz, ny, nx = volume.data.shape
+    for depth in depths_mm:
+        point_lps = entry + depth * direction
+        continuous_zyx = volume.physical_to_zyx(point_lps)
+        z, y, x = np.rint(continuous_zyx).astype(int)
+        if not (0 <= z < nz and 0 <= y < ny and 0 <= x < nx):
+            inside.append(False)
+            continue
+        inside.append(bool(volume.data[z, y, x]))
+    return np.array(inside)
