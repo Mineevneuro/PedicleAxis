@@ -7,6 +7,7 @@ from core.evaluator import angular_robustness_bound
 from core.evaluator import make_voxel_clearance_lower_bound
 from core.volume import Volume
 from core.evaluator import bone_along_axis
+from core.evaluator import is_entry_zone_valid
 
 def cylinder_clearance(point):
     x, y, _ = point
@@ -91,3 +92,11 @@ def test_axis_through_center_stays_in_bone():
 def test_sideways_axis_leaves_bone():
     inside = bone_along_axis(make_cylinder_volume(), (0, 0, 0), (1, 0, 0), [0, 5, 10])
     assert inside.tolist() == [True, True, False]
+
+
+def test_entry_zone_rule():
+    assert is_entry_zone_valid([False, True, True, True]) is True
+    assert is_entry_zone_valid([False, True, False, True]) is False
+    assert is_entry_zone_valid([True, True, True, True]) is True
+    assert is_entry_zone_valid([False, False, False, False]) is False
+

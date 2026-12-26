@@ -145,3 +145,19 @@ def bone_along_axis(volume, entry_lps, direction_lps, depths_mm):
             continue
         inside.append(bool(volume.data[z, y, x]))
     return np.array(inside)
+
+
+def is_entry_zone_valid(inside):
+    # Check the axis from the entry point to depth s0. 
+    #  The axis may start outside the bone, but must not leave it
+    # after entering. In-out-in trajectories are not supported.
+
+    inside = np.asarray(inside, dtype=bool)
+    entered_bone = False
+    
+    for in_bone in inside:
+        if in_bone == True:
+            entered_bone = True
+        elif entered_bone:
+            return False
+    return entered_bone
