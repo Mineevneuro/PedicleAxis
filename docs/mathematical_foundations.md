@@ -1,6 +1,6 @@
 # PedicleAxis — Mathematical Foundations
 
-**6 декабря 2026 · v0.1 · Учебный материал и основа Methods**
+**6 декабря 2026 · v0.1 · Рабочий черновик**
 
 ## 1. Постановка и обозначения
 
@@ -230,9 +230,9 @@ A: max min m(s); B: max mean m(s)=(L−s0)^−1 ∫m(s)ds; C: max min angular bo
 - Rampersaud YR, Simon DA, Foley KT. Accuracy Requirements for Image-Guided Spinal Pedicle Screw Placement. Spine. 2001;26(4):352–359. Идеализированные цилиндрические модели, α=atan((R−(r+e))/L) — клинический предшественник. Не утверждаем авторство тригонометрии или установленный научный приоритет.
 - LaValle SM. Planning Algorithms. Cambridge University Press, 2006. §5.3.4 Checking a Path Segment. https://lavalle.pl/planning/ — связь ограничения смещения и проверки collision-free motion. Общий математический контекст, не источник точной формулы PedicleAxis.
 
-Литературный и патентный поиск не завершён. Ссылки приведены из предыдущего обсуждения, заново не верифицированы.
+Литературный поиск не завершён.
 
-## 18. Шпаргалка: восстанови формулу сам
+## 18. Краткий вывод формулы
 
 1. Ось p=E+su.
 2. Запас m=D(p)−r.

@@ -49,7 +49,7 @@ safety cannot be guaranteed from a mask with 1 mm voxels.
 4. Convert the remaining margin into an angle and report the smallest one.
 
 The geometry is not new. The derivation is in
-[Mathematical Foundations](docs/mathematical_foundations.md) (in Russian).
+[Mathematical Foundations](docs/mathematical_foundations.md) (working draft, in Russian).
 
 ## Run
 
