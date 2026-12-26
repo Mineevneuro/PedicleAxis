@@ -1,6 +1,8 @@
 """Evaluate one manually planned L5 pedicle screw. Research use only."""
 
 from math import degrees
+from matplotlib.widgets import Slider
+from scipy.ndimage import map_coordinates
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -84,5 +86,61 @@ plt.ylabel("Sideways, mm (up = towards midline)")
 plt.title("L5, VerSe'19, sub-verse010")
 plt.legend()
 plt.savefig("docs/figures/l5_screw_demo.png", dpi=150)
-plt.show()
 
+# 3D view and the section across the screw
+# CT section across the screw
+CT_PATH = (
+    "data/dataset-verse19validation/rawdata/"
+    "sub-verse010/sub-verse010_ct.nii.gz"
+)
+ct = read_mask(CT_PATH)
+
+up_lps = np.cross(side_lps, direction_lps)
+section_offsets_mm = np.arange(-20, 20.25, 0.25)
+side_grid_mm, up_grid_mm = np.meshgrid(section_offsets_mm, section_offsets_mm)
+
+
+def section_across_screw(volume, depth_mm, order):
+    """Sample a section perpendicular to the screw. order: 0 mask, 1 CT."""
+    center_lps = entry_lps + depth_mm * direction_lps
+    points_lps = (
+        center_lps
+        + side_grid_mm[..., None] * side_lps
+        + up_grid_mm[..., None] * up_lps
+    )
+    points_xyz = (points_lps - volume.origin) @ volume.direction / volume.spacing
+    points_zyx = np.moveaxis(points_xyz[..., ::-1], -1, 0)
+    return map_coordinates(volume.data.astype(np.float32), points_zyx, order=order, cval=0)
+
+
+figure, view = plt.subplots(figsize=(8, 8))
+figure.subplots_adjust(bottom=0.18)
+depth_slider = Slider(
+    figure.add_axes([0.2, 0.05, 0.6, 0.04]), "Depth, mm", 0, length_mm,
+    valinit=result.limiting_depth_mm, valstep=0.5,
+)
+
+
+def show_depth(depth_mm):
+    """Draw CT, mask outline and screw at one depth."""
+    view.clear()
+    view.imshow(
+        section_across_screw(ct, depth_mm, order=1),
+        origin="lower", extent=(-20, 20, -20, 20), cmap="gray", vmin=-200, vmax=900,
+    )
+    view.contour(
+        side_grid_mm, up_grid_mm, section_across_screw(vertebra, depth_mm, order=0),
+        levels=[0.5], colors="cyan", linewidths=1,
+    )
+    view.add_patch(plt.Circle((0, 0), radius_mm, fill=False, color="tab:orange", linewidth=3))
+    view.set(
+        title=f"L5, depth {depth_mm:.1f} mm",
+        xlabel="Sideways, mm (right = towards midline)", ylabel="Up, mm",
+    )
+    figure.canvas.draw_idle()
+
+
+depth_slider.on_changed(show_depth)
+show_depth(result.limiting_depth_mm)
+
+plt.show()
