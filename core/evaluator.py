@@ -1,4 +1,5 @@
 from math import ceil
+from scipy.ndimage import distance_transform_edt
 
 import numpy as np
 
@@ -13,14 +14,29 @@ def angular_robustness_bound(
         max_step_mm,
         clearance_lower_bound,
 ):
+    # Check the enter:
+    if not np.isfinite(radius_mm) or radius_mm <= 0:
+        raise ValueError("radius_mm must be a positive finite number")
+    elif not np.isfinite(s0_mm) or s0_mm <= 0:
+        raise ValueError("s0_mm must be a positive finite number")
+    elif not np.isfinite(max_step_mm) or max_step_mm <= 0:
+        raise ValueError("max_step_mm must be a positive finite number")
+    elif not np.isfinite(length_mm) or length_mm <= s0_mm:
+        raise ValueError("length_mm must be a finite number and greater than s0_mm")
+
+    # Check the directions:
+    direction = np.asarray(direction_lps, dtype=float)
+    if not direction.shape == (3,):
+        raise ValueError ("direction must have exactly 3 components")
+    if not np.isclose(np.linalg.norm(direction), 1.0):
+        raise ValueError("direction norm must be close to 1.0")
+        
     interval_count = ceil((length_mm - s0_mm) / max_step_mm)
     depths_mm = np.linspace(s0_mm, length_mm, interval_count + 1)
     gaps_mm = np.diff(depths_mm)
     actual_step_mm = gaps_mm.max() if gaps_mm.size else 0.0
-    print(actual_step_mm)
 
     entry = np.asarray(entry_lps, dtype=float)
-    direction = np.asarray(direction_lps, dtype=float)
 
     # NOTE list comprehension
     points_lps = np.array([entry + depth * direction for depth in depths_mm])
@@ -31,6 +47,8 @@ def angular_robustness_bound(
         clearance_mm = clearance_lower_bound(point)
         clearances.append(clearance_mm)
     clearances_mm = np.array(clearances)
+    if not np.all(np.isfinite(clearances_mm)):
+        raise ValueError("all clearances_mm must be finite numbers")
 
     half_step_mm = actual_step_mm / 2
     margins_mm = clearances_mm - radius_mm - half_step_mm
@@ -46,13 +64,37 @@ def angular_robustness_bound(
     return bound_rad, depths_mm[limiting_index]
 
 
-# def voxel_center_clearance_lower_bound(edt_at_center_mm, spacing_xyz):
-#     half_diagonal_mm = np.linalg.norm(spacing_xyz) / 2
-#     return max(0.0, edt_at_center_mm - half_diagonal_mm)
-
 def voxel_center_clearance_lower_bound(
     edt_at_center_mm, spacing_xyz, *, distance_to_center_mm=0.0
 ):
     half_diagonal_mm = np.linalg.norm(spacing_xyz) / 2
     return max(0.0, edt_at_center_mm - half_diagonal_mm - distance_to_center_mm)
 
+
+def make_voxel_clearance_lower_bound(volume):
+    mask = volume.data
+    padded_mask = np.pad(mask, pad_width=1, mode="constant", constant_values = False)
+    padded_edt = distance_transform_edt(padded_mask, sampling=volume.spacing[::-1])
+    edt = padded_edt[1:-1, 1:-1, 1:-1]
+
+
+    def clearance_lower_bound(point_lps):
+        continuous_zyx = volume.physical_to_zyx(point_lps)
+        z, y, x = np.rint(continuous_zyx).astype(int)
+        nz, ny, nx = edt.shape
+
+        if not (0 <= z < nz and 0 <= y < ny and 0 <= x < nx):
+            return 0.0
+
+        edt_at_center_mm = edt[z, y, x]
+
+        center_lps = volume.zyx_to_physical((z, y, x))
+        distance_to_center_mm = np.linalg.norm(np.array(point_lps) - center_lps)
+
+        return voxel_center_clearance_lower_bound(
+            edt_at_center_mm, 
+            volume.spacing, 
+            distance_to_center_mm=distance_to_center_mm
+            )
+
+    return clearance_lower_bound
