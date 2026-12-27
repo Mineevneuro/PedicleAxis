@@ -13,6 +13,7 @@ from core.evaluator import (
     is_entry_zone_valid,
     make_voxel_clearance_lower_bound,
 )
+from core.optimizer import find_best_direction, make_tilt_grid
 from core.segmentation import extract_vertebra, read_mask
 
 MASK_PATH = (
@@ -71,6 +72,32 @@ if result.bound_rad is not None:
 else:
     print("Angular tolerance: not guaranteed for this mask")
 
+
+# Search for a more tolerant direction from the same entry point
+def evaluate_direction(candidate_lps):
+    """Evaluate the same screw in another direction."""
+    return angular_robustness_bound(
+        entry_lps=entry_lps,
+        direction_lps=candidate_lps,
+        radius_mm=radius_mm,
+        length_mm=length_mm,
+        s0_mm=s0_mm,
+        max_step_mm=max_step_mm,
+        clearance_lower_bound=clearance,
+    )
+
+max_tilt_deg = 10
+tilts = make_tilt_grid(max_tilt_deg, 1)
+best_direction_lps, best_result = find_best_direction(
+    direction_lps, side_lps, up_lps, tilts, evaluate_direction
+)
+
+if best_result is None:
+    print("No certified direction found")
+else:
+    tilt_deg = degrees(np.arccos(np.dot(direction_lps, best_direction_lps)))
+    print("Best angular tolerance, deg:", degrees(best_result.bound_rad))
+    print("Tilt from the plan, deg:", tilt_deg)
 
 # Slice along the screw
 plot_depths_mm = np.arange(-10, 60, 0.5)
