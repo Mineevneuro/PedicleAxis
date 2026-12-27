@@ -19,6 +19,30 @@ def make_vtk_image(volume):
     image.GetPointData().SetScalars(numpy_to_vtk(voxels, deep=True))
     return image
 
+
+def make_screw_actor(entry_lps, direction_lps, radius_mm, length_mm, color):
+    """Create a 3D cylinder for  one screw"""
+    tip_lps = entry_lps + length_mm * direction_lps
+
+    line = vtk.vtkLineSource()
+    line.SetPoint1(*entry_lps)
+    line.SetPoint2(*tip_lps)
+
+    tube = vtk.vtkTubeFilter()
+    tube.SetInputConnection(line.GetOutputPort())
+    tube.SetRadius(radius_mm)
+    tube.SetNumberOfSides(30)
+    tube.CappingOn()
+
+    screw_mapper = vtk.vtkPolyDataMapper()
+    screw_mapper.SetInputConnection(tube.GetOutputPort())
+
+    screw_actor = vtk.vtkActor()
+    screw_actor.SetMapper(screw_mapper)
+    screw_actor.GetProperty().SetColor(*color)
+
+    return screw_actor
+
 # path and L5 label
 MASK_PATH = (
     "data/dataset-verse19validation/derivatives/"
@@ -33,6 +57,7 @@ CT_PATH = (
 # --- Screw plan
 entry_lps = np.array((40.616, 220.526, -192.906))
 target_lps = np.array((12.171, 185.222, -201.906))
+
 radius_mm = 2.5
 length_mm = 40.0
 
@@ -49,28 +74,11 @@ up_lps = up_lps / np.linalg.norm(up_lps)
 lift_mm = 0.0
 entry_lps = entry_lps + lift_mm * up_lps
 
-tip_lps = entry_lps + length_mm * direction_lps
-
 depth_mm = 9.0
 center_lps = entry_lps + depth_mm * direction_lps
 
 # --- Screw (3D)
-line = vtk.vtkLineSource()
-line.SetPoint1(*entry_lps)
-line.SetPoint2(*tip_lps)
-
-tube = vtk.vtkTubeFilter()
-tube.SetInputConnection(line.GetOutputPort())
-tube.SetRadius(radius_mm)
-tube.SetNumberOfSides(30)
-tube.CappingOn()
-
-screw_mapper = vtk.vtkPolyDataMapper()
-screw_mapper.SetInputConnection(tube.GetOutputPort())
-
-screw_actor = vtk.vtkActor()
-screw_actor.SetMapper(screw_mapper)
-screw_actor.GetProperty().SetColor(1, 0.5, 0)
+screw_actor = make_screw_actor(entry_lps, direction_lps, radius_mm, length_mm, (1, 0.5, 0))
 
 # --- Bone (3D)
 vertebra = extract_vertebra(read_mask(MASK_PATH), L5_LABEL)
