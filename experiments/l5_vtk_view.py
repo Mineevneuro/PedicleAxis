@@ -39,16 +39,20 @@ length_mm = 40.0
 entry_to_target = target_lps - entry_lps
 direction_lps = entry_to_target / np.linalg.norm(entry_to_target)
 
-tip_lps = entry_lps + length_mm * direction_lps
-
-depth_mm = 9.0
-center_lps = entry_lps + depth_mm * direction_lps
-
 side_lps = np.cross(direction_lps, [0, 0, 1])
 side_lps = side_lps / np.linalg.norm(side_lps)
 
 up_lps = np.cross(side_lps, direction_lps)
 up_lps = up_lps / np.linalg.norm(up_lps)
+
+# Move the whole screw up, keeping its direction
+lift_mm = 0.0
+entry_lps = entry_lps + lift_mm * up_lps
+
+tip_lps = entry_lps + length_mm * direction_lps
+
+depth_mm = 9.0
+center_lps = entry_lps + depth_mm * direction_lps
 
 # --- Screw (3D)
 line = vtk.vtkLineSource()
