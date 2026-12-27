@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from core.evaluator import angular_robustness_bound, make_voxel_clearance_lower_bound
+
 
 def tilt_direction(direction_lps, side_lps, up_lps, side_deg, up_deg):
     """Tilt the screw direction sideways and up by the given angles."""
@@ -52,3 +54,36 @@ def axial_convergence_deg(direction_lps):
     y = direction_lps[1]
     convergence_deg = np.rad2deg(np.arctan2(abs(x), abs(y)))
     return convergence_deg
+
+
+def optimize_screw_direction(
+    vertebra, entry_lps, direction_lps, radius_mm, length_mm, s0_mm,
+    max_tilt_deg, max_convergence_deg,
+):
+    """Find the most tolerant direction for a screw with a fixed entry point."""
+
+    side_lps = np.cross(direction_lps, [0, 0, 1])
+    side_lps = side_lps / np.linalg.norm(side_lps)
+    up_lps = np.cross(side_lps, direction_lps)
+
+    max_step_mm = vertebra.spacing.min() / 2
+    clearance = make_voxel_clearance_lower_bound(vertebra)
+
+    def evaluate_direction(candidate_lps):
+        """Evaluate the same screw in another direction."""
+        return angular_robustness_bound(
+            entry_lps=entry_lps,
+            direction_lps=candidate_lps,
+            radius_mm=radius_mm,
+            length_mm=length_mm,
+            s0_mm=s0_mm,
+            max_step_mm=max_step_mm,
+            clearance_lower_bound=clearance,
+        )
+
+    tilts = make_tilt_grid(max_tilt_deg, 1)
+
+    return find_best_direction(
+        direction_lps, side_lps, up_lps, tilts, evaluate_direction,
+        max_convergence_deg=max_convergence_deg,
+)

@@ -13,7 +13,7 @@ from core.evaluator import (
     is_entry_zone_valid,
     make_voxel_clearance_lower_bound,
 )
-from core.optimizer import find_best_direction, make_tilt_grid
+from core.optimizer import optimize_screw_direction
 from core.segmentation import extract_vertebra, read_mask
 
 MASK_PATH = (
@@ -74,22 +74,9 @@ else:
 
 
 # Search for a more tolerant direction from the same entry point
-def evaluate_direction(candidate_lps):
-    """Evaluate the same screw in another direction."""
-    return angular_robustness_bound(
-        entry_lps=entry_lps,
-        direction_lps=candidate_lps,
-        radius_mm=radius_mm,
-        length_mm=length_mm,
-        s0_mm=s0_mm,
-        max_step_mm=max_step_mm,
-        clearance_lower_bound=clearance,
-    )
-
-max_tilt_deg = 10
-tilts = make_tilt_grid(max_tilt_deg, 1)
-best_direction_lps, best_result = find_best_direction(
-    direction_lps, side_lps, up_lps, tilts, evaluate_direction, max_convergence_deg=45.0,
+best_direction_lps, best_result = optimize_screw_direction(
+    vertebra, entry_lps, direction_lps, radius_mm, length_mm, s0_mm,
+    max_tilt_deg=10, max_convergence_deg=45,
 )
 
 if best_result is None:
