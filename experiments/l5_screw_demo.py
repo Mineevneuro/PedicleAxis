@@ -1,11 +1,11 @@
 """Evaluate one manually planned L5 pedicle screw. Research use only."""
 
 from math import degrees
-from matplotlib.widgets import Slider
-from scipy.ndimage import map_coordinates
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.widgets import Slider
+from scipy.ndimage import map_coordinates
 
 from core.evaluator import (
     angular_robustness_bound,
@@ -34,6 +34,13 @@ vertebra = extract_vertebra(read_mask(MASK_PATH), L5_LABEL)
 # calculate the direction_lps
 entry_to_target = target_lps - entry_lps
 direction_lps = entry_to_target / np.linalg.norm(entry_to_target)
+
+# Move the whole screw up, keeping its direction
+lift_mm = 0.0
+side_lps = np.cross(direction_lps, [0, 0, 1])
+side_lps = side_lps / np.linalg.norm(side_lps)
+up_lps = np.cross(side_lps, direction_lps)
+entry_lps = entry_lps + lift_mm * up_lps
 
 # check the entry_zone
 entry_depths_mm = np.arange(0, s0_mm + 0.25, 0.25)
@@ -66,9 +73,6 @@ else:
 
 
 # Slice along the screw
-side_lps = np.cross(direction_lps, [0, 0, 1])
-side_lps = side_lps / np.linalg.norm(side_lps)
-
 plot_depths_mm = np.arange(-10, 60, 0.5)
 plot_offsets_mm = np.arange(-30, 30, 0.5)
 
@@ -95,7 +99,6 @@ CT_PATH = (
 )
 ct = read_mask(CT_PATH)
 
-up_lps = np.cross(side_lps, direction_lps)
 section_offsets_mm = np.arange(-20, 20.25, 0.25)
 side_grid_mm, up_grid_mm = np.meshgrid(section_offsets_mm, section_offsets_mm)
 
