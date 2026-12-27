@@ -2,13 +2,31 @@ import numpy as np
 import vtk
 from vtkmodules.util.numpy_support import numpy_to_vtk
 
-from core.evaluator import (
-    angular_robustness_bound,
-    bone_along_axis,
-    is_entry_zone_valid,
-    make_voxel_clearance_lower_bound,
-)
 from core.segmentation import extract_vertebra, read_mask
+
+
+def make_vtk_image(volume):
+    size_z, size_y, size_x = volume.data.shape
+
+    image = vtk.vtkImageData()
+    image.SetDimensions(size_x, size_y, size_z)
+    image.SetSpacing(*volume.spacing)
+    image.SetOrigin(*volume.origin)
+
+    voxels = volume.data.astype(np.float32).ravel()
+    image.GetPointData().SetScalars(numpy_to_vtk(voxels, deep=True))
+    return image
+
+# path and L5 label
+MASK_PATH = (
+    "data/dataset-verse19validation/derivatives/"
+    "sub-verse010/sub-verse010_seg-vert_msk.nii.gz"
+    )
+L5_LABEL = 24
+CT_PATH = (
+    "data/dataset-verse19validation/rawdata/"
+    "sub-verse010/sub-verse010_ct.nii.gz"
+)
 
 # define the screw
 entry_lps = np.array((40.616, 220.526, -192.906))
@@ -20,6 +38,15 @@ entry_to_target = target_lps - entry_lps
 direction_lps = entry_to_target / np.linalg.norm(entry_to_target)
 
 tip_lps = entry_lps + length_mm * direction_lps
+
+depth_mm = 9.0
+center_lps = entry_lps + depth_mm * direction_lps
+
+side_lps = np.cross(direction_lps, [0, 0, 1])
+side_lps = side_lps / np.linalg.norm(side_lps)
+
+up_lps = np.cross(side_lps, direction_lps)
+up_lps = up_lps / np.linalg.norm(up_lps)
 
 # add vtk
 line = vtk.vtkLineSource()
@@ -40,22 +67,9 @@ screw_actor.SetMapper(screw_mapper)
 screw_actor.GetProperty().SetColor(1, 0.5, 0)
 
 # vertebra
-MASK_PATH = (
-    "data/dataset-verse19validation/derivatives/"
-    "sub-verse010/sub-verse010_seg-vert_msk.nii.gz"
-    )
-L5_LABEL = 24
-
 vertebra = extract_vertebra(read_mask(MASK_PATH), L5_LABEL)
-size_z, size_y, size_x = vertebra.data.shape
-
-image = vtk.vtkImageData()
-image.SetDimensions(size_x, size_y, size_z)
-image.SetSpacing(*vertebra.spacing)
-image.SetOrigin(*vertebra.origin)
-
-voxels = vertebra.data.astype(np.uint8).ravel()
-image.GetPointData().SetScalars(numpy_to_vtk(voxels, deep=True))
+image = make_vtk_image(vertebra)
+ct_image = make_vtk_image(read_mask(CT_PATH))
 
 # surface
 surface = vtk.vtkFlyingEdges3D()
@@ -71,14 +85,52 @@ bone_actor.SetMapper(bone_mapper)
 bone_actor.GetProperty().SetColor(0.9, 0.88, 0.8)
 bone_actor.GetProperty().SetOpacity(0.3)
 
+# frame
+frame = vtk.vtkMatrix4x4()
+for row in range(3):
+    frame.SetElement(row, 0, side_lps[row])
+    frame.SetElement(row, 1, up_lps[row])
+    frame.SetElement(row, 2, -direction_lps[row])
+    frame.SetElement(row, 3, center_lps[row])
+
+# reslice
+# CT section across the screw
+reslice = vtk.vtkImageReslice()
+reslice.SetInputData(ct_image)
+reslice.SetResliceAxes(frame)
+reslice.SetOutputDimensionality(2)
+reslice.SetInterpolationModeToLinear()
+reslice.SetOutputSpacing(0.25, 0.25, 1)
+reslice.SetOutputOrigin(-20, -20, 0)
+reslice.SetOutputExtent(0, 160, 0, 160, 0, 0)
+
 # window and renderer
 renderer = vtk.vtkRenderer()
 renderer.AddActor(screw_actor)
 renderer.AddActor(bone_actor)
+renderer.SetViewport(0, 0, 0.5, 1)
 
 window = vtk.vtkRenderWindow()
-window.SetSize(800, 600)
+window.SetSize(2200, 1100)
 window.AddRenderer(renderer)
+
+section_renderer = vtk.vtkRenderer()
+section_renderer.SetViewport(0.5, 0, 1, 1)
+section_renderer.SetBackground(0.15, 0.15, 0.2)
+window.AddRenderer(section_renderer)
+
+section_mapper = vtk.vtkImageSliceMapper()
+section_mapper.SetInputConnection(reslice.GetOutputPort())
+
+section = vtk.vtkImageSlice()
+section.SetMapper(section_mapper)
+section.GetProperty().SetColorWindow(1100)
+section.GetProperty().SetColorLevel(350)
+
+section_renderer.AddViewProp(section)
+section_renderer.GetActiveCamera().ParallelProjectionOn()
+section_renderer.ResetCamera()
+section_renderer.GetActiveCamera().SetParallelScale(20)
 
 interactor = vtk.vtkRenderWindowInteractor()
 interactor.SetRenderWindow(window)
