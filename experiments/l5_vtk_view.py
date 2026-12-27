@@ -1,8 +1,10 @@
+"""3D view of a planned L5 screw and the CT section across it. Research use only."""
 import numpy as np
 import vtk
 from vtkmodules.util.numpy_support import numpy_to_vtk
 
 from core.segmentation import extract_vertebra, read_mask
+
 
 # transform image to vtk
 def make_vtk_image(volume):
@@ -86,6 +88,7 @@ bone_actor.GetProperty().SetOpacity(0.3)
 # --- CT section
 ct_image = make_vtk_image(read_mask(CT_PATH))
 
+# Section axes in LPS: right, up, towards the viewer, centre
 frame = vtk.vtkMatrix4x4()
 for row in range(3):
     frame.SetElement(row, 0, side_lps[row])
@@ -128,12 +131,12 @@ screw_outline_actor.GetProperty().SetLineWidth(4)
 
 # --- Scenes: left 3D, right section
 renderer_3d = vtk.vtkRenderer()
-renderer_3d.SetViewport(0, 0, 0.5, 1)
+renderer_3d.SetViewport(0, 0.15, 0.5, 1)
 renderer_3d.AddActor(screw_actor)
 renderer_3d.AddActor(bone_actor)
 
 section_renderer = vtk.vtkRenderer()
-section_renderer.SetViewport(0.5, 0, 1, 1)
+section_renderer.SetViewport(0.5, 0.15, 1, 1)
 section_renderer.SetBackground(0.15, 0.15, 0.2)
 section_renderer.AddViewProp(section)
 section_renderer.AddActor(screw_outline_actor)
@@ -141,15 +144,57 @@ section_renderer.GetActiveCamera().ParallelProjectionOn()
 section_renderer.ResetCamera()
 section_renderer.GetActiveCamera().SetParallelScale(20)
 
+slider_renderer = vtk.vtkRenderer()
+slider_renderer.SetViewport(0, 0, 1, 0.15)
+
 # --- Window
 window = vtk.vtkRenderWindow()
 window.SetSize(2200, 1100)
 window.AddRenderer(renderer_3d)
 window.AddRenderer(section_renderer)
+window.AddRenderer(slider_renderer)
 
 interactor = vtk.vtkRenderWindowInteractor()
 interactor.SetRenderWindow(window)
 interactor.SetInteractorStyle(vtk.vtkInteractorStyleTrackballCamera())
+
+# --- Depth slider
+slider_shape = vtk.vtkSliderRepresentation2D()
+slider_shape.SetMinimumValue(0)
+slider_shape.SetMaximumValue(length_mm)
+slider_shape.SetValue(depth_mm)
+slider_shape.SetTitleText("Depth, mm")
+
+# Left and right ends, as fractions of the window
+slider_shape.GetPoint1Coordinate().SetCoordinateSystemToNormalizedDisplay()
+slider_shape.GetPoint1Coordinate().SetValue(0.2, 0.07)
+slider_shape.GetPoint2Coordinate().SetCoordinateSystemToNormalizedDisplay()
+slider_shape.GetPoint2Coordinate().SetValue(0.8, 0.07)
+
+# Sizes
+slider_shape.SetSliderLength(0.015)
+slider_shape.SetSliderWidth(0.3)
+slider_shape.SetTubeWidth(0.06)
+slider_shape.SetEndCapWidth(0.3)
+slider_shape.SetLabelHeight(0.2)
+slider_shape.SetTitleHeight(0.2)
+
+slider = vtk.vtkSliderWidget()
+slider.SetInteractor(interactor)
+slider.SetRepresentation(slider_shape)
+slider.SetCurrentRenderer(slider_renderer)
+slider.EnabledOn()
+
+def show_depth(widget, event):
+    """Move the CT section to the depth chosen on the slider."""
+
+    new_depth_mm = slider_shape.GetValue()
+    new_center_lps = entry_lps + new_depth_mm * direction_lps
+    for row in range(3):
+        frame.SetElement(row, 3, new_center_lps[row])
+    window.Render()
+
+slider.AddObserver("InteractionEvent", show_depth)
 
 window.Render()
 interactor.Start()
