@@ -21,3 +21,22 @@ def make_tilt_grid(max_tilt_deg, step_deg):
         for up_deg in angles_deg:
             tilts.append((side_deg, up_deg))
     return tilts
+
+
+def find_best_direction(direction_lps, side_lps, up_lps, tilts, evaluate_direction):
+    """Return the tilted direction with the largest angular tolerance"""
+    best_direction_lps = None
+    best_result = None
+
+    for side_deg, up_deg in tilts:
+        candidate_lps = tilt_direction(direction_lps, side_lps, up_lps, side_deg, up_deg)
+        result = evaluate_direction(candidate_lps)
+
+        if result.bound_rad is None:
+            continue
+
+        if best_result is None or best_result.bound_rad < result.bound_rad:
+            best_direction_lps = candidate_lps
+            best_result = result
+
+    return best_direction_lps, best_result

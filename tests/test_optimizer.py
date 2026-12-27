@@ -3,7 +3,8 @@ from math import degrees
 import numpy as np
 import pytest
 
-from core.optimizer import make_tilt_grid, tilt_direction
+from core.evaluator import EvaluationResult
+from core.optimizer import find_best_direction, make_tilt_grid, tilt_direction
 
 DIRECTION = np.array([0.0, 0.0, 1.0])
 SIDE = np.array([1.0, 0.0, 0.0])
@@ -25,3 +26,26 @@ def test_tilt_grid_covers_all_pairs():
     tilts = make_tilt_grid(1, 1)
     assert len(tilts) == 9
     assert (0, 0) in tilts
+
+
+def make_result(bound_rad):
+    status = "not_certified" if bound_rad is None else "certified"
+    return EvaluationResult(
+        status=status, bound_rad=bound_rad, limiting_depth_mm=0.0, min_margin_mm=0.0
+    )
+
+
+def test_best_direction_has_largest_bound():
+    tilts = [(0, 0), (5, 0), (2, 0)]
+    best_lps, _ = find_best_direction(
+        DIRECTION, SIDE, UP, tilts, lambda direction: make_result(direction[0])
+    )
+    assert best_lps == pytest.approx(tilt_direction(DIRECTION, SIDE, UP, 5, 0))
+
+
+def test_no_valid_direction_returns_none():
+    best_lps, best_result = find_best_direction(
+        DIRECTION, SIDE, UP, [(0, 0), (5, 0)], lambda direction: make_result(None)
+    )
+    assert best_lps is None
+    assert best_result is None
