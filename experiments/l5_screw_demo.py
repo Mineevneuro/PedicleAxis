@@ -89,7 +89,7 @@ def evaluate_direction(candidate_lps):
 max_tilt_deg = 10
 tilts = make_tilt_grid(max_tilt_deg, 1)
 best_direction_lps, best_result = find_best_direction(
-    direction_lps, side_lps, up_lps, tilts, evaluate_direction
+    direction_lps, side_lps, up_lps, tilts, evaluate_direction, max_convergence_deg=45.0,
 )
 
 if best_result is None:

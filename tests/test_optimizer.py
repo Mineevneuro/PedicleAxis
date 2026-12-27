@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 
 from core.evaluator import EvaluationResult
-from core.optimizer import find_best_direction, make_tilt_grid, tilt_direction
+from core.optimizer import (
+    axial_convergence_deg,
+    find_best_direction,
+    make_tilt_grid,
+    tilt_direction,
+)
 
 DIRECTION = np.array([0.0, 0.0, 1.0])
 SIDE = np.array([1.0, 0.0, 0.0])
@@ -49,3 +54,34 @@ def test_no_valid_direction_returns_none():
     )
     assert best_lps is None
     assert best_result is None
+
+
+def test_axial_convergence_deg():
+    straight = np.array((0.0, -1.0, 0.0))
+    diagonal = np.array((-1.0, -1.0, 0.0))
+
+    assert np.isclose(axial_convergence_deg(straight), 0)
+    assert np.isclose(axial_convergence_deg(diagonal), 45.0)
+
+
+def test_find_best_direction_respects_convergence_limit():
+    direction_lps = np.array((0.0, -1.0, 0.0))
+    side_lps = np.array((-1.0, 0.0, 0.0))
+    up_lps = np.array((0.0, 0.0, 1.0))
+    tilts = [(0, 0), (10, 0), (20, 0)]
+
+    def evaluate_direction(candidate_lps):
+        # Fake evaluator: a larger convergence always gets a better score.
+        return EvaluationResult(
+            status="certified",
+            bound_rad=0.1 + abs(candidate_lps[0]),
+            limiting_depth_mm=0.0,
+            min_margin_mm=1.0,
+        )
+
+    best_direction_lps, best_result = find_best_direction(
+        direction_lps, side_lps, up_lps, tilts, evaluate_direction,
+        max_convergence_deg=15,
+    )
+
+    assert np.isclose(axial_convergence_deg(best_direction_lps), 10)

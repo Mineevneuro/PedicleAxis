@@ -23,13 +23,17 @@ def make_tilt_grid(max_tilt_deg, step_deg):
     return tilts
 
 
-def find_best_direction(direction_lps, side_lps, up_lps, tilts, evaluate_direction):
+def find_best_direction(direction_lps, side_lps, up_lps, tilts, evaluate_direction, max_convergence_deg=None):
     """Return the tilted direction with the largest angular tolerance"""
     best_direction_lps = None
     best_result = None
 
     for side_deg, up_deg in tilts:
         candidate_lps = tilt_direction(direction_lps, side_lps, up_lps, side_deg, up_deg)
+        if max_convergence_deg is not None:
+            convergence_deg = axial_convergence_deg(candidate_lps)
+            if convergence_deg > max_convergence_deg:
+                continue
         result = evaluate_direction(candidate_lps)
 
         if result.bound_rad is None:
@@ -40,3 +44,11 @@ def find_best_direction(direction_lps, side_lps, up_lps, tilts, evaluate_directi
             best_result = result
 
     return best_direction_lps, best_result
+
+
+def axial_convergence_deg(direction_lps):
+    """Return the angle from the sagittal plane, in the scanner axial plane."""
+    x = direction_lps[0]
+    y = direction_lps[1]
+    convergence_deg = np.rad2deg(np.arctan2(abs(x), abs(y)))
+    return convergence_deg
