@@ -4,7 +4,7 @@ from vtkmodules.util.numpy_support import numpy_to_vtk
 
 from core.segmentation import extract_vertebra, read_mask
 
-
+# transform image to vtk
 def make_vtk_image(volume):
     size_z, size_y, size_x = volume.data.shape
 
@@ -28,7 +28,7 @@ CT_PATH = (
     "sub-verse010/sub-verse010_ct.nii.gz"
 )
 
-# define the screw
+# --- Screw plan
 entry_lps = np.array((40.616, 220.526, -192.906))
 target_lps = np.array((12.171, 185.222, -201.906))
 radius_mm = 2.5
@@ -48,7 +48,7 @@ side_lps = side_lps / np.linalg.norm(side_lps)
 up_lps = np.cross(side_lps, direction_lps)
 up_lps = up_lps / np.linalg.norm(up_lps)
 
-# add vtk
+# --- Screw (3D)
 line = vtk.vtkLineSource()
 line.SetPoint1(*entry_lps)
 line.SetPoint2(*tip_lps)
@@ -66,12 +66,10 @@ screw_actor = vtk.vtkActor()
 screw_actor.SetMapper(screw_mapper)
 screw_actor.GetProperty().SetColor(1, 0.5, 0)
 
-# vertebra
+# --- Bone (3D)
 vertebra = extract_vertebra(read_mask(MASK_PATH), L5_LABEL)
 image = make_vtk_image(vertebra)
-ct_image = make_vtk_image(read_mask(CT_PATH))
 
-# surface
 surface = vtk.vtkFlyingEdges3D()
 surface.SetInputData(image)
 surface.SetValue(0, 0.5)
@@ -85,7 +83,9 @@ bone_actor.SetMapper(bone_mapper)
 bone_actor.GetProperty().SetColor(0.9, 0.88, 0.8)
 bone_actor.GetProperty().SetOpacity(0.3)
 
-# frame
+# --- CT section
+ct_image = make_vtk_image(read_mask(CT_PATH))
+
 frame = vtk.vtkMatrix4x4()
 for row in range(3):
     frame.SetElement(row, 0, side_lps[row])
@@ -93,8 +93,6 @@ for row in range(3):
     frame.SetElement(row, 2, -direction_lps[row])
     frame.SetElement(row, 3, center_lps[row])
 
-# reslice
-# CT section across the screw
 reslice = vtk.vtkImageReslice()
 reslice.SetInputData(ct_image)
 reslice.SetResliceAxes(frame)
@@ -104,21 +102,6 @@ reslice.SetOutputSpacing(0.25, 0.25, 1)
 reslice.SetOutputOrigin(-20, -20, 0)
 reslice.SetOutputExtent(0, 160, 0, 160, 0, 0)
 
-# window and renderer
-renderer = vtk.vtkRenderer()
-renderer.AddActor(screw_actor)
-renderer.AddActor(bone_actor)
-renderer.SetViewport(0, 0, 0.5, 1)
-
-window = vtk.vtkRenderWindow()
-window.SetSize(2200, 1100)
-window.AddRenderer(renderer)
-
-section_renderer = vtk.vtkRenderer()
-section_renderer.SetViewport(0.5, 0, 1, 1)
-section_renderer.SetBackground(0.15, 0.15, 0.2)
-window.AddRenderer(section_renderer)
-
 section_mapper = vtk.vtkImageSliceMapper()
 section_mapper.SetInputConnection(reslice.GetOutputPort())
 
@@ -127,10 +110,42 @@ section.SetMapper(section_mapper)
 section.GetProperty().SetColorWindow(1100)
 section.GetProperty().SetColorLevel(350)
 
+# --- Screw outline on the section
+screw_outline = vtk.vtkRegularPolygonSource()
+screw_outline.SetNumberOfSides(60)
+screw_outline.SetRadius(radius_mm)
+screw_outline.SetCenter(0, 0, 0.1)
+screw_outline.GeneratePolygonOff()
+
+screw_outline_mapper = vtk.vtkPolyDataMapper()
+screw_outline_mapper.SetInputConnection(screw_outline.GetOutputPort())
+screw_outline_mapper.ScalarVisibilityOff()
+
+screw_outline_actor = vtk.vtkActor()
+screw_outline_actor.SetMapper(screw_outline_mapper)
+screw_outline_actor.GetProperty().SetColor(1, 0.5, 0)
+screw_outline_actor.GetProperty().SetLineWidth(4)
+
+# --- Scenes: left 3D, right section
+renderer_3d = vtk.vtkRenderer()
+renderer_3d.SetViewport(0, 0, 0.5, 1)
+renderer_3d.AddActor(screw_actor)
+renderer_3d.AddActor(bone_actor)
+
+section_renderer = vtk.vtkRenderer()
+section_renderer.SetViewport(0.5, 0, 1, 1)
+section_renderer.SetBackground(0.15, 0.15, 0.2)
 section_renderer.AddViewProp(section)
+section_renderer.AddActor(screw_outline_actor)
 section_renderer.GetActiveCamera().ParallelProjectionOn()
 section_renderer.ResetCamera()
 section_renderer.GetActiveCamera().SetParallelScale(20)
+
+# --- Window
+window = vtk.vtkRenderWindow()
+window.SetSize(2200, 1100)
+window.AddRenderer(renderer_3d)
+window.AddRenderer(section_renderer)
 
 interactor = vtk.vtkRenderWindowInteractor()
 interactor.SetRenderWindow(window)
