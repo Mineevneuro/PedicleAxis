@@ -3,6 +3,7 @@ import numpy as np
 import vtk
 from vtkmodules.util.numpy_support import numpy_to_vtk
 
+from core.optimizer import optimize_screw_direction
 from core.segmentation import extract_vertebra, read_mask
 
 
@@ -55,11 +56,14 @@ CT_PATH = (
 )
 
 # --- Screw plan
+vertebra = extract_vertebra(read_mask(MASK_PATH), L5_LABEL)
+
 entry_lps = np.array((40.616, 220.526, -192.906))
 target_lps = np.array((12.171, 185.222, -201.906))
 
 radius_mm = 2.5
 length_mm = 40.0
+s0_mm = 8.0
 
 entry_to_target = target_lps - entry_lps
 direction_lps = entry_to_target / np.linalg.norm(entry_to_target)
@@ -80,8 +84,13 @@ center_lps = entry_lps + depth_mm * direction_lps
 # --- Screw (3D)
 screw_actor = make_screw_actor(entry_lps, direction_lps, radius_mm, length_mm, (1, 0.5, 0))
 
+best_direction_lps, best_result = optimize_screw_direction(
+    vertebra, entry_lps, direction_lps, radius_mm, length_mm, s0_mm,
+    max_tilt_deg=10, max_convergence_deg=45,
+)
+best_screw_actor = make_screw_actor(entry_lps, best_direction_lps, radius_mm, length_mm, (0.2, 0.8, 0.3))
+
 # --- Bone (3D)
-vertebra = extract_vertebra(read_mask(MASK_PATH), L5_LABEL)
 image = make_vtk_image(vertebra)
 
 surface = vtk.vtkFlyingEdges3D()
@@ -146,6 +155,7 @@ renderer_3d = vtk.vtkRenderer()
 renderer_3d.SetViewport(0, 0.15, 0.5, 1)
 renderer_3d.AddActor(screw_actor)
 renderer_3d.AddActor(bone_actor)
+renderer_3d.AddActor(best_screw_actor)
 
 section_renderer = vtk.vtkRenderer()
 section_renderer.SetViewport(0.5, 0.15, 1, 1)
