@@ -44,6 +44,27 @@ def make_screw_actor(entry_lps, direction_lps, radius_mm, length_mm, color):
 
     return screw_actor
 
+
+def make_outline_actor(radius_mm, color):
+    """Create a circle showing the screw on the CT section."""
+    screw_outline = vtk.vtkRegularPolygonSource()
+    screw_outline.SetNumberOfSides(60)
+    screw_outline.SetRadius(radius_mm)
+    screw_outline.SetCenter(0, 0, 0.1)
+    screw_outline.GeneratePolygonOff()
+
+    screw_outline_mapper = vtk.vtkPolyDataMapper()
+    screw_outline_mapper.SetInputConnection(screw_outline.GetOutputPort())
+    screw_outline_mapper.ScalarVisibilityOff()
+
+    screw_outline_actor = vtk.vtkActor()
+    screw_outline_actor.SetMapper(screw_outline_mapper)
+    screw_outline_actor.GetProperty().SetColor(*color)
+    screw_outline_actor.GetProperty().SetLineWidth(4)
+    
+    return screw_outline_actor
+
+
 # path and L5 label
 MASK_PATH = (
     "data/dataset-verse19validation/derivatives/"
@@ -88,7 +109,6 @@ best_direction_lps, best_result = optimize_screw_direction(
     vertebra, entry_lps, direction_lps, radius_mm, length_mm, s0_mm,
     max_tilt_deg=10, max_convergence_deg=45,
 )
-best_screw_actor = make_screw_actor(entry_lps, best_direction_lps, radius_mm, length_mm, (0.2, 0.8, 0.3))
 
 # --- Bone (3D)
 image = make_vtk_image(vertebra)
@@ -135,27 +155,13 @@ section.GetProperty().SetColorWindow(1100)
 section.GetProperty().SetColorLevel(350)
 
 # --- Screw outline on the section
-screw_outline = vtk.vtkRegularPolygonSource()
-screw_outline.SetNumberOfSides(60)
-screw_outline.SetRadius(radius_mm)
-screw_outline.SetCenter(0, 0, 0.1)
-screw_outline.GeneratePolygonOff()
-
-screw_outline_mapper = vtk.vtkPolyDataMapper()
-screw_outline_mapper.SetInputConnection(screw_outline.GetOutputPort())
-screw_outline_mapper.ScalarVisibilityOff()
-
-screw_outline_actor = vtk.vtkActor()
-screw_outline_actor.SetMapper(screw_outline_mapper)
-screw_outline_actor.GetProperty().SetColor(1, 0.5, 0)
-screw_outline_actor.GetProperty().SetLineWidth(4)
+screw_outline_actor = make_outline_actor(radius_mm, (1, 0.5, 0))
 
 # --- Scenes: left 3D, right section
 renderer_3d = vtk.vtkRenderer()
 renderer_3d.SetViewport(0, 0.15, 0.5, 1)
 renderer_3d.AddActor(screw_actor)
 renderer_3d.AddActor(bone_actor)
-renderer_3d.AddActor(best_screw_actor)
 
 section_renderer = vtk.vtkRenderer()
 section_renderer.SetViewport(0.5, 0.15, 1, 1)
@@ -165,6 +171,21 @@ section_renderer.AddActor(screw_outline_actor)
 section_renderer.GetActiveCamera().ParallelProjectionOn()
 section_renderer.ResetCamera()
 section_renderer.GetActiveCamera().SetParallelScale(20)
+
+# --- optimized screw
+if best_result is None:
+    print("No certified direction found")
+else:
+    best_screw_actor = make_screw_actor(entry_lps, best_direction_lps, radius_mm, length_mm, (0.2,  0.8, 0.3))
+    renderer_3d.AddActor(best_screw_actor)
+    # Shift of the optimized screw per 1mm of depth
+    forward = np.dot(best_direction_lps, direction_lps)
+    side_per_mm = np.dot(best_direction_lps, side_lps) / forward
+    up_per_mm = np.dot(best_direction_lps, up_lps) / forward
+
+    best_outline_actor = make_outline_actor(radius_mm, (0.2, 0.8, 0.3))
+    best_outline_actor.SetPosition(side_per_mm * depth_mm, up_per_mm * depth_mm, 0)
+    section_renderer.AddActor(best_outline_actor)
 
 slider_renderer = vtk.vtkRenderer()
 slider_renderer.SetViewport(0, 0, 1, 0.15)
@@ -214,6 +235,9 @@ def show_depth(widget, event):
     new_center_lps = entry_lps + new_depth_mm * direction_lps
     for row in range(3):
         frame.SetElement(row, 3, new_center_lps[row])
+
+    if best_result is not None:
+        best_outline_actor.SetPosition(side_per_mm * new_depth_mm, up_per_mm * new_depth_mm, 0)
     window.Render()
 
 slider.AddObserver("InteractionEvent", show_depth)
